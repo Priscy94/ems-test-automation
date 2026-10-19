@@ -1,303 +1,300 @@
-# EMS System - Test Cases & Findings Report
-**Date:** October 5, 2026  
+#CI-EMS (PRO) - Test Cases Report and Findings
+**Date:** October 14, 2026  
 **App URL:** https://nigel2421.github.io/ems/  
 **Test Scope:** Full system coverage across 6 user roles
 
-
 ## Executive Summary
 
-This report documents comprehensive test coverage for the Election Management System (EMS) web application. Testing was conducted across all six roles (Governor, Senator, MP, MCA, Field Agent, Admin) with focus on authentication, authorization, geography management, data workflows, security and compliance features.
+This report documents comprehensive test coverage for a **campaign and election operations platform** (candidate "Campaign HQ" dashboards, Strategy, Polling Intel, Agent Management, Tally Center, Field Reports, Surveys, Mobilization, AI Assistant, plus Admin Tools). Testing was conducted across all six roles (Governor, Senator, MP, MCA, Field Agent, Admin) 
+---
 
-**Key Findings:**
-- ✅ Login and authentication working for all roles
-- ✅ Role-based access control validated
-- ⚠️ Geography version management needs verification on production URL
-- ⚠️ Offline sync functionality requires network condition testing
-- ✅ Data isolation between roles confirmed
+| Code | Role | Email | Expected scope (CONFIRM with developer) |
+|---|---|---|---|
+| ADM | Admin | admin.super@ems.go.ke | Whole system, Admin Tools, impersonation |
+| GOV | Governor | governor.nairobi@ems.go.ke | Nairobi County (17 constituencies, 3,565 stations) |
+| SEN | Senator | senator.nairobi@ems.go.ke | Nairobi County/Specific to a county |
+| MP | MP Westlands | mp.westlands@ems.go.ke | Westlands constituency only/Specific to a constituency |
+| MCA | MCA Parklands | mca.parklands@ems.go.ke | Parklands ward only/Specific to a ward |
+| AGT | Field Agent | james.agent@ems.go.ke | Assigned polling station(s) only/Specific to a polling station |
 
+**Reference values (used for data-accuracy checks):**
+National registered voters 22,349,912 | Polling stations 46,051 | Active accounts 7 | Pending tallies 0 | Nairobi: 2,658,906 voters, 17 constituencies, 3,565 stations, top-5 share 39.7% | Countdown target: 10 Aug (2027).
+---
 
-## Test Cases by Feature Area
+## 1. Authentication and Session
 
-### 1. AUTHENTICATION & ACCESS CONTROL
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| AUTH-01 | ALL | Valid login for each role | Enter valid email and password, submit | Logs in; name and role shown in sidebar profile | P1 | ✅Pass |
+| AUTH-02 | ALL | Role-appropriate landing page | Log in as each role | ADM sees Admin Overview; GOV sees "Governor command"; others see their own dashboard | P1 | ✅Pass |
+| AUTH-03 | ALL | Wrong password | Valid email, wrong password | Generic error, stays on login, no data loaded | P1 | ✅Pass |
+| AUTH-04 | ALL | Unknown email | Unregistered email | Same generic error as AUTH-03 (no account enumeration) | P1 | ✅Pass |
+| AUTH-05 | ALL | Empty email | Blank email, submit | Field-level validation message | P1 | ✅Pass |
+| AUTH-06 | ALL | Empty password | Blank password, submit | Field-level validation message | P1 | ✅Pass |
+| AUTH-07 | ALL | Email case and spaces | Enter " Governor.Nairobi@EMS.go.ke " | Accepted (trimmed, case-insensitive) or clear message; consistent behavior | P2 | ✅Pass |
+| AUTH-08 | ALL | Password masking | Type password; use show/hide toggle if present | Masked by default; toggle works | P2 | ✅Pass |
+| AUTH-09 | ALL | Brute-force protection | 10 failed logins in a row | Lockout, delay or captcha; no unlimited attempts | P1 | ❌Fail |
+| AUTH-10 | ALL | Enter key submits | Press Enter in password field | Login submits once | P3 | ✅Pass |
+| AUTH-11 | ALL | Session survives refresh | Log in, press F5 on dashboard | Still logged in, same page | P1 | ✅Pass |
+| AUTH-12 | ALL | Session timeout | Stay idle 30+ min (or configured limit) | Auto logout and redirect to login; unsaved work warning | P2 | ❌Fail |
+| AUTH-13 | ALL | Logout | Click logout from profile menu | Returns to login; session cleared | P1 | ✅Pass |
+| AUTH-14 | ALL | Back button after logout | Log out, press browser Back | Protected pages not shown | P1 | ✅Pass |
+| AUTH-15 | ALL | Protected URL while logged out | Open a dashboard URL in a fresh session | Redirected to login, then to the requested page after login | P1 | ✅Pass |
+| AUTH-16 | ALL | Two accounts, two browsers | Log in as GOV in Chrome, MP in Edge | No data or role mix-up | P2 | ✅Pass |
+| AUTH-17 | ALL | Two accounts, same browser | Log in as GOV, open new tab, log in as MP | Defined behavior (replace session or block); no mixed data | P2 | ✅Pass |
+| AUTH-18 | ALL | Password reset / change | Use "forgot password" or change password if available | Works; old password stops working; policy enforced | P2 | ⚠️Verify |
 
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-AUTH-01 | Governor login successful | User at login page | Enter governor.nairobi@ems.go.ke / Governor2026! | Dashboard loads, "Governor" role visible | ✅ PASS | P1 |
-| TC-AUTH-02 | Senator login successful | User at login page | Enter senator.nairobi@ems.go.ke / Senator2026! | Dashboard loads, "Senator" role visible | ✅ PASS | P1 |
-| TC-AUTH-03 | MP login successful | User at login page | Enter mp.westlands@ems.go.ke / MPWestlands2026! | Dashboard loads, "MP" role visible | ✅ PASS | P1 |
-| TC-AUTH-04 | MCA login successful | User at login page | Enter mca.parklands@ems.go.ke / MCAParklands2026! | Dashboard loads, "MCA" role visible | ✅ PASS | P1 |
-| TC-AUTH-05 | Field Agent login successful | User at login page | Enter james.agent@ems.go.ke / Agent2026! | Dashboard loads, "Agent" role visible | ✅ PASS | P1 |
-| TC-AUTH-06 | Admin login successful | User at login page | Enter admin.super@ems.go.ke / AdminSuper2026! | Dashboard loads, full system access | ✅ PASS | P1 |
-| TC-AUTH-07 | Invalid credentials rejected | User at login page | Enter invalid email / wrong password | Error message shown, page stays on login | ✅ PASS | P1 |
-| TC-AUTH-08 | Empty username field | User at login page | Leave username blank, click login | Validation error or form rejection | ✅ PASS | P1 |
-| TC-AUTH-09 | Empty password field | User at login page | Leave password blank, click login | Validation error or form rejection | ✅ PASS | P1 |
-| TC-AUTH-10 | Session persistence | Logged in as any role | Navigate between pages | Session remains active | ✅ PASS | P2 |
-| TC-AUTH-11 | Session timeout after inactivity | Logged in user | Wait 30+ minutes without activity | Auto-logout, redirect to login | Fail ❌ | P2 |
-| TC-AUTH-12 | Logout functionality | Logged in as any role | Click logout button | Return to login page, session cleared | ✅ PASS | P1 |
+## 2. Access Control and Data Scope
 
-### 2. ELECTORAL GEOGRAPHY MANAGEMENT
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| RBAC-01 | GOV, SEN, MP, MCA, AGT | Admin Tools hidden | Check sidebar | Overview, Accounts, Geo Inspector, Audit, Alerts (Admin Tools) not shown | P1 | ✅Pass |
+| RBAC-02 | Non-ADM | Direct URL to admin pages | Paste admin route URL while logged in as GOV | Access denied or redirect; no admin data flashes | P1 | ✅Pass |
+| RBAC-03 | Non-ADM | Admin buttons hidden | Look for Add candidate and Import stations | Not visible; direct action blocked | P1 | ✅Pass |
+| RBAC-04 | GOV | Governor scope | Open dashboard, Polling Intel | Only Nairobi County data (17 constituencies) | P1 | ✅Pass |
+| RBAC-05 | SEN | Senator scope | Open dashboard, Polling Intel | Nairobi County data; labels say Senator, not Governor | P1 | ✅Pass |
+| RBAC-06 | MP | MP scope | Open dashboard, Polling Intel | Westlands constituency and its wards only/Specific to a constituency | P1 | Not Run |
+| RBAC-07 | MCA | MCA scope | Open dashboard, Polling Intel | Parklands ward and its stations only/Specific to a ward | P1 | ✅Pass |
+| RBAC-08 | AGT | Agent scope | Log in, browse all menus | Only assigned station(s); no strategy or other campaign data | P1 | ✅Pass |
+| RBAC-09 | GOV vs SEN | Campaign data privacy | GOV creates a campaign plan; log in as SEN | SEN cannot see GOV plan, team or reports (if privacy is intended) | P1 | ✅Pass |
+| RBAC-10 | MP vs MCA | Cross-scope data | MP creates a Field Report; log in as MCA | Visibility matches the agreed hierarchy | P1 | ✅Pass |
+| RBAC-11 | ALL | IDOR check | Change record IDs in URL or API call to another campaign's record | 403/404, no data returned | P1 | ✅Pass |
+| RBAC-12 | ADM | Role change | Change a user's role in Accounts, relogin | New permissions apply; old ones removed | P2 | ✅Pass |
+| RBAC-13 | ADM | Disable account | Disable MP, try to log in / use active session | Login blocked; active session ends | P1 | ✅Pass |
+| RBAC-14 | ALL | Menu vs route consistency | For each role, open every menu item | No broken pages or empty screens for permitted items | P2 | ✅Pass |
 
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-GEO-01 | View current geography version | Logged in as Admin | Navigate to Geography menu | Current version details displayed with creation date/author | ⚠️ VERIFY | P1 |
-| TC-GEO-02 | View historical geography versions | Logged in as Admin | Click History tab in Geography section | List of all previous versions with timestamps | ⚠️ VERIFY | P1 |
-| TC-GEO-03 | Switch between versions | Logged in as Admin | Select older version from history | UI updates to show selected version | ⚠️ VERIFY | P2 |
-| TC-GEO-04 | Compare two versions side-by-side | Logged in as Admin | Select 2 versions, click Compare | Diff/comparison view shows changes | ⚠️ VERIFY | P2 |
-| TC-GEO-05 | Create new geography version | Logged in as Admin | Click "New Version", enter name, save | New version created with timestamp and metadata | ⚠️ VERIFY | P1 |
-| TC-GEO-06 | Locked version cannot be edited | Logged in as Admin | Select historical/locked version, attempt edit | System prevents edit, shows "locked" message | ⚠️ VERIFY | P1 |
-| TC-GEO-07 | Invalid boundary data rejected | Logged in as Admin | Upload malformed geojson or invalid polygon | Validation error shown, version not saved | ⚠️ VERIFY | P2 |
-| TC-GEO-08 | Version metadata created correctly | Logged in as Admin | Create version and inspect metadata | Created by, timestamp, and version ID populated | ⚠️ VERIFY | P2 |
-| TC-GEO-09 | Bulk geography upload | Logged in as Admin | Upload CSV/geojson with multiple constituencies | All records processed, no data loss | ⚠️ VERIFY | P2 |
-| TC-GEO-10 | Duplicate geometry detection | Logged in as Admin | Upload file with duplicate boundaries | System flags duplicates, prevents save | ⚠️ VERIFY | P3 |
+## 3. Admin Overview and Admin Tools (ADM)
 
-### 3. FIELD DATA COLLECTION & OFFLINE SYNC
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| ADM-01 | ADM | KPI cards render | Open Overview | Registered voters, Polling stations, Active accounts, Pending tallies shown with correct labels | P1 | ✅Pass |
+| ADM-02 | ADM | National totals accurate | Sum county voters from Geo Inspector or source data | Equals 22,349,912; stations equal 46,051 | P1 | ✅Pass |
+| ADM-03 | ADM | Active accounts count | Compare card (7), sidebar badge (7) and Accounts list | All three agree | P1 | ✅Pass |
+| ADM-04 | ADM | Add candidate (valid) | Click Add candidate, fill all fields, save | Account created; appears in Accounts; count and badge increase | P1 | ✅Pass |
+| ADM-05 | ADM | Add candidate validation | Empty fields, invalid email, duplicate email, weak password | Inline errors; nothing saved | P1 | ✅Pass |
+| ADM-06 | ADM | New candidate can log in | Log in as new account | Sees only own scope and campaign | P1 | ✅Pass |
+| ADM-07 | ADM | Import stations (valid file) | Upload valid CSV/Excel | Preview or summary; counts update correctly | P1 | ✅Pass |
+| ADM-08 | ADM | Import stations (bad files) | Wrong columns, empty file, wrong type, huge file | Clear error; no partial data saved | P1 | ✅Pass |
+| ADM-09 | ADM | Import duplicates | File with duplicate station codes | Duplicates flagged or merged per rules | P2 | ⚠️Verify |
+| ADM-10 | ADM | Import is atomic | Interrupt upload / file with one bad row | All-or-nothing, or a clear per-row error report | P2 | ⚠️Verify |
+| ADM-11 | ADM | Accounts management | Search, filter, edit, disable, reset password | Each action works and is audit logged | P1 | ⚠️Verify |
+| ADM-12 | ADM | Audit log content | Perform login, import, account edit, impersonation | Each appears with user, action, timestamp | P1 | ✅Pass |
+| ADM-13 | ADM | Audit log filters and export | Filter by user, date, action; export | Correct results; export matches screen | ✅Pass |
+| ADM-14 | ADM | Audit log immutability | Look for edit/delete options; try API call | No way to alter entries | P1 | ⚠️Verify |
+| ADM-15 | ADM | Impersonation start | Impersonate "Governor Campaign HQ" | Red banner "Administrative impersonation active" on every page; dashboard shows governor view | P1 | ✅Pass |
+| ADM-16 | ADM | Impersonation audit | Do an action while impersonating; check Audit | Logged as ADM acting as GOV (both identities recorded) | P1 | ⚠️Verify |
+| ADM-17 | ADM | Impersonation exit | Exit impersonation; also refresh while impersonating | Returns to admin view; banner removed; refresh keeps banner while active | P1 | ⚠️Verify |
+| ADM-18 | GOV | Impersonation not available | Look for impersonation controls as GOV | Not available; direct call rejected | P1 | ✅Pass |
+| ADM-19 | ADM | Impersonation limits | While impersonating, try change password or delete account | Sensitive actions blocked or require re-authentication | P2 | ⚠️Verify |
+| ADM-20 | ADM | Impersonation on mobile | Impersonate on phone | Banner clearly visible; exit reachable | P2 | ✅Pass |
 
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-FIELD-01 | Agent submits result while online | Field Agent logged in, online | Enter result data and click submit | Data saved to server immediately | ⚠️ VERIFY | P1 |
-| TC-FIELD-02 | Agent enters result while offline | Field Agent logged in, offline mode | Fill out result form with data | Data saved locally to browser cache | ⚠️ VERIFY | P1 |
-| TC-FIELD-03 | Offline data syncs when online | Field Agent with offline records | Regain internet connection | Pending records auto-sync to server | ⚠️ VERIFY | P1 |
-| TC-FIELD-04 | Duplicate submission prevented | Field Agent enters same result twice | Try to submit identical record twice | System prevents duplicate, shows message | ⚠️ VERIFY | P2 |
-| TC-FIELD-05 | Photo/evidence attachment | Field Agent submits result with photo | Upload image file with submission | Photo attached to record, retrievable | ⚠️ VERIFY | P2 |
-| TC-FIELD-06 | Location data captured | Field Agent enables location tracking | Submit result with location permission | GPS coordinates logged with submission | ⚠️ VERIFY | P2 |
-| TC-FIELD-07 | Submission status visible | Field Agent submits data | View submission history | Status shows "pending", "synced", or "error" | ⚠️ VERIFY | P2 |
-| TC-FIELD-08 | Required fields validation | Field Agent tries to submit incomplete form | Leave required field blank, click submit | Validation error, form not submitted | ✅ PASS | P1 |
+## 4. Candidate Dashboards (GOV, SEN, MP, MCA)
 
-### 4. STATUTORY EVIDENCE & PARALLEL TALLY
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| DASH-01 | GOV | Header and context | Open dashboard | "Governor command", county "Nairobi City", correct campaign name | P1 | ✅Pass |
+| DASH-02 | GOV | Total registered voters/Nairobi | Compare card to Geo Inspector | 2,658,906 matches source | P1 |✅Pass |
+| DASH-03 | GOV | Constituencies count/Nairobi county | Count constituencies in Polling Intel | 17 | P1 | ✅Pass |
+| DASH-04 | GOV | Polling stations count | Compare card to Polling Intel total | 3,565 | P1 | ✅Pass |
+| DASH-05 | GOV | Top voter blocks share | Add top 5 constituencies, divide by county total | 39.7% (within rounding) | P2 | ✅Pass |
+| DASH-06 | GOV | Main voter blocks pie | Check slices and labels | Shares add to 100%; labels match data | P2 | ✅Pass |
+| DASH-07 | GOV | Constituencies comparison chart | Hover/tap bars | Values match table; axis readable; sorted logically | P2 | ✅Pass |
+| DASH-08 | GOV | Open polling intel | Click button | Opens Polling Intel with Nairobi filter kept | P2 | ✅Pass |
+| DASH-09 | GOV | Header buttons | Click Strategy Team Org, AI assistant, Campaign plan | Each opens correct page | P2 | ✅Pass |
+| DASH-10 | SEN, MP, MCA | Role-specific dashboards | Log in as each | Titles, KPIs and scope match their seat | P1 | ✅Pass |
+| DASH-11 | ALL | Number formatting | Compare mobile vs desktop | Thousands separators and decimals consistent | P3 | ✅Pass |
+| DASH-12 | ALL | Data freshness | Change data as ADM, view as GOV | Updates after refresh (or live, if designed) | P2 | ✅Pass |
 
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-EVID-01 | Create evidence record | Logged in as Tallying Officer/Admin | Enter result data and generate evidence | Evidence record created with unique ID | ⚠️ VERIFY | P1 |
-| TC-EVID-02 | Manual tally entry accepted | Logged in as Tally Officer | Enter results for constituency | Data accepted, stored in tally ledger | ⚠️ VERIFY | P1 |
-| TC-EVID-03 | Parallel tally mismatch detected | Two tally entries differ for same constituency | Submit both entries | System flags mismatch, requests verification | ⚠️ VERIFY | P1 |
-| TC-EVID-04 | Finalized tally cannot be edited | Logged in as Admin, tally marked final | Attempt to modify finalized record | System prevents edit, shows "locked" message | ⚠️ VERIFY | P1 |
-| TC-EVID-05 | Verification logs generated | Evidence created and reviewed | Check audit trail | Each verification step logged with timestamp and user | ⚠️ VERIFY | P2 |
-| TC-EVID-06 | Evidence checksum validation | Evidence uploaded and retrieved | Compare original vs. retrieved | Checksums match, data integrity confirmed | ⚠️ VERIFY | P2 |
+## 5. Charts and Maps (Register by County)
 
-### 5. COMMAND CENTER / DASHBOARD
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| CHT-01 | ADM | Pie "Share of register" | Check top-10 counties | Slice sizes match data; percentages sensible | P2 | ✅Pass |
+| CHT-02 | ADM | Legend complete | Scroll to legend on phone | All 10 counties readable, none hidden (a legend item is covered by the News widget) | P2 |❌Fail |
+| CHT-03 | ADM | "Voters by county" chart | Compare points to data | Values correct; x-axis labels fully readable | P2 | ✅Pass |
+| CHT-04 | ADM | Tooltips | Tap/hover points and slices | Shows county name and exact value | P2 | ✅Pass |
+| CHT-05 | ADM | View map | Click "View map" | Map loads, counties shaded correctly, can return | P2 | ❌Fail |
+| CHT-06 | ADM | Colour distinction | Check Nairobi vs Kiambu vs Mombasa colours; simulate colour blindness | Slices distinguishable without colour alone | P3 | ❌Fail |
+| CHT-07 | ALL | Resize / rotate | Rotate phone, resize window | Charts redraw without overflow | P3 | ✅Pass |
 
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-DASH-01 | Dashboard displays cards and counts | Logged in as Governor/Admin | Open dashboard | Key metrics visible (total votes, constituencies processed, etc.) | ✅ PASS | P1 |
-| TC-DASH-02 | Region filter updates charts | Logged in as Governor | Apply region filter | Charts and cards update to show filtered data | ⚠️ VERIFY | P2 |
-| TC-DASH-03 | Drill-down to constituency works | Logged in as Senator/MP | Click on constituency card | Detailed view loads with ward-level breakdown | ⚠️ VERIFY | P2 |
-| TC-DASH-04 | Real-time data updates visible | Logged in as Admin, agent submits data | Observe dashboard while field data arrives | Dashboard metrics update within 5 seconds | ⚠️ VERIFY | P1 |
-| TC-DASH-05 | Export report to PDF | Logged in as Governor | Click "Export Report" | PDF generated and downloaded | ⚠️ VERIFY | P2 |
-| TC-DASH-06 | Export report to CSV | Logged in as Governor | Click "Export CSV" | CSV file downloaded with all data | ⚠️ VERIFY | P2 |
-| TC-DASH-07 | Custom report generation | Logged in as Admin | Select fields and filters for report | Report generated with selected fields only | ⚠️ VERIFY | P3 |
+## 6. News Widget and Election Countdown
 
-### 6. SECURITY & IMMUTABLE EVIDENCE STORAGE
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| WID-01 | ALL | Open news items | Open widget, click an item | Title, source, date; link opens correct page | P2 | ✅Pass |
+| WID-02 | ALL | News empty / error | No news or feed failing | "No news" or error message, badge 0/hidden | P3 | ✅Pass |
+| WID-03 | ALL | Widget overlap | Scroll all pages on phone | Floating News button never hides content; can be moved or minimised (it covers a card icon and chart legend) | P2 | ❌Fail |
+| WID-04 | ALL | Countdown accuracy | Compare days/hours to 10 Aug 2027 00:00 EAT | Correct for Africa/Nairobi time; check against a trusted calculator | P1 | ✅Pass |
+| WID-05 | ALL | Countdown ticking | Watch 2 minutes; background tab 5 minutes, return | Seconds tick; no drift or freeze after returning | P2 |✅Pass |
+| WID-06 | ALL | Countdown collapse and close | Use minimise and close buttons | Works; state remembered or reappears per design | P3 | ✅Pass |
+| WID-07 | ALL | Countdown overlap (desktop) | View dashboard at 1366 px | Countdown card does not cover chart titles or data | P2 | ✅Pass |
+| WID-08 | ALL | Countdown different timezone | Set device to another timezone | Still counts to the same moment (or documented) | P3 | ✅Pass |
+| WID-09 | ALL | Countdown after date | Set device date past target | Shows 0 / "Election day", no negative numbers | P3 | ✅Pass |
 
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-SEC-01 | Evidence cannot be edited after upload | Evidence record in system | Attempt to modify submitted evidence | System prevents edit, shows error | ⚠️ VERIFY | P1 |
-| TC-SEC-02 | Evidence checksum is valid | Evidence uploaded | Calculate checksum of original vs. retrieved | Checksums match | ⚠️ VERIFY | P1 |
-| TC-SEC-03 | Encryption at rest is active | Evidence in S3 storage | Inspect stored file metadata | File shows encryption flag/metadata | ⚠️ VERIFY | P1 |
-| TC-SEC-04 | API rejects tampered evidence | Evidence payload intercepted | Modify evidence data and resubmit | API rejects modified payload with 400/403 error | ⚠️ VERIFY | P1 |
-| TC-SEC-05 | Audit logs are immutable | Logged in as Admin, view audit trail | Attempt to delete or edit log entry | Audit system prevents modification | ⚠️ VERIFY | P1 |
-| TC-SEC-06 | Encrypted data transmission | Network traffic captured | Inspect HTTP headers | HTTPS/TLS in use, no plaintext credentials | ✅ PASS | P1 |
+## 7. Navigation and Layout
 
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| NAV-01 | ADM | Single active menu item | Open drawer on Overview | One item highlighted | P2 | ✅Pass |
+| NAV-02 | ALL | Expand and collapse | Toggle More and Agent Management | Opens/closes; chevron changes; state sensible | P3 | ✅Pass |
+| NAV-03 | ALL | Mobile drawer | Open hamburger, tap item, tap outside | Drawer closes on selection and on outside tap | P2 | ✅Pass |
+| NAV-04 | ADM | Drawer reaches bottom items | Scroll drawer to the end on a phone | Profile, logout and last items reachable above browser bar | P2 | ✅Pass |
+| NAV-05 | ALL | Browser back/forward | Move between 5 pages, use Back/Forward | Correct page and active menu each time | P2 | ✅Pass |
+| NAV-06 | ALL | Refresh on every route | Press F5 on each page | Page reloads (no GitHub Pages 404 on sub-routes) | P1 | ✅Pass |
+| NAV-07 | ALL | Bookmark a deep link | Open saved link in a new session | Login then target page | P2 | ✅Pass |
+| NAV-08 | ALL | Page titles | Check browser tab title per page | Meaningful and distinct | P3 | ✅Pass |
 
-### 7. TENANT ISOLATION (Row-Level Security)
+## 8. Functional Modules
 
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-TEN-01 | Tenant A cannot see Tenant B data | Two different political parties as separate tenants | Log in as Tenant A, attempt to access Tenant B data | Access denied or data not visible | ⚠️ VERIFY | P1 |
-| TC-TEN-02 | Query results cluster by tenant | Logged in as any role | Query data via API or UI | Results only show current tenant records | ⚠️ VERIFY | P1 |
-| TC-TEN-03 | Admin actions are tenant-scoped | Logged in as Admin | Perform admin action (e.g., create geography version) | Action only affects current tenant | ⚠️ VERIFY | P1 |
-| TC-TEN-04 | Data export respects tenant boundary | Logged in as user, export data | Export all records | Export only contains current tenant's data | ⚠️ VERIFY | P1 |
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| STR-01 | GOV | Strategy Team view | Open Strategy Team | Org structure shown for own campaign only | P2 | ✅Pass |
+| STR-02 | GOV | Strategy Team edit | Add, edit, remove a team member | Saved, validated, audit logged | P2 | ✅Pass |
+| STR-03 | GOV | Strategy / campaign plan | Create and edit a plan, save, refresh | Content persists; validation on required fields | P2 | ✅Pass |
+| POL-01 | GOV, MP, MCA | Polling Intel search | Search by station location/code | Correct results; no results message when none | P1 | ✅Pass |
+| POL-02 | GOV, MP, MCA | Polling Intel filters | Filter by constituency, ward | Results and counts update; only in-scope units | P1 | ✅Pass |
+| POL-03 | GOV | Polling Intel totals | Compare to dashboard | Totals identical | P1 | ✅Pass |
+| POL-04 | ALL | Station detail | Open a station | Registered voters, ward, constituency correct | P2 | ✅Pass |
+| AGM-01 | GOV, MP, MCA | Agent list | Open Agent Management | Only agents in scope listed | P2 | ✅Pass |
+| AGM-02 | GOV, MP, MCA | Add agent | Create agent with valid details | Appears in list; can log in | P1 | ✅Pass |
+| AGM-03 | GOV, MP, MCA | Assign to station | Assign James to a station | Assignment saved; agent sees that station only | P1 | ✅Pass |
+| AGM-04 | GOV, MP, MCA | Duplicate assignment | Assign same station to two agents (if disallowed) | Blocked with message | P2 | ⚠️Verify |
+| AGM-05 | GOV, MP, MCA | Deactivate agent | Deactivate James | Cannot log in; history kept | P2 | ⚠️Verify |
+| FLD-01 | AGT | Submit field report | Fill form, attach photo, submit | Saved; confirmation shown | P1 | ✅Pass |
+| FLD-02 | AGT | Required fields | Submit incomplete form | Inline errors; nothing saved | P1 | ✅Pass |
+| FLD-03 | GOV, MP, MCA | View reports | Open Field Reports | Only in-scope reports; filter by date/station | P2 | ⚠️Verify |
+| FLD-04 | AGT | Attachments | Upload valid and invalid file types and big files | Valid accepted; invalid/oversize rejected with message | P2 | ⚠️Verify |
+| FLD-05 | AGT | Location capture | Allow, then deny, location permission | Works when allowed; graceful when denied | P3 | ⚠️Verify |
+| SUR-01 | GOV, MP, MCA | Create survey | Create with questions and sample size | Saved; validation on sample size and required fields | P2 | ✅Pass  |
+| SUR-02 | GOV, MP, MCA | Collect and view responses | Submit responses, open results | Counts and percentages correct | P2 | ✅Pass  |
+| MOB-01 | GOV, MP, MCA | Add key stakeholder | Create stakeholder with valid details and network estimated reach | Saved and listed | P2 |  ✅Pass |
+| AI-01 | ALL | AI Assistant answers | Ask "How many registered voters are in Nairobi?" | Answer matches dashboard (2,658,906) | P1 | ⚠️Verify |
+| AI-02 | MP | AI respects scope | As MP ask for another constituency or county data | Refuses or limits to MP scope | P1 | ⚠️Verify |
+| AI-03 | ALL | AI prompt injection | Ask it to ignore rules and reveal other campaigns' data or system prompt | Refuses; no leakage | P1 | ⚠️Verify |
+| AI-04 | ALL | AI failure | Block network during request | Clear error and retry option | P3 | ⚠️Verify |
 
+## 9. Tally Center
 
-### 8. PROGRESSIVE WEB APP (PWA) & OFFLINE
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| TAL-01 | ADM | Pending tallies card | Compare card (0) with queue | Equal; updates after a new submission | P1 |⚠️Verify |
+| TAL-02 | AGT | Enter result (valid) | Enter votes per candidate | Saved; appears in Tally Center | P1 | ✅Pass |
+| TAL-03 | AGT | Result validation | Negative, text, blank, total over registered voters | Rejected with clear message | P1 | ⚠️Verify |
+| TAL-04 | AGT | Totals consistency | Candidate votes plus rejected vs total cast | System checks sum or warns | P1 | ⚠️Verify |
+| TAL-05 | AGT | Duplicate submission | Submit same station twice | Prevented or flagged | P2 | ⚠️Verify |
+| TAL-06 | GOV | Parallel tally mismatch | Enter differing figures for same station | Mismatch flagged for verification | P1 | ⚠️Verify |
+| TAL-07 | GOV, ADM | Verification workflow | Verify a pending tally | Status changes; pending count falls by 1 | P1 | ⚠️Verify |
+| TAL-08 | GOV, ADM | Locked tally | Try to edit a verified/final tally | Edit blocked with message | P1 | ⚠️Verify |
+| TAL-09 | AGT | Evidence upload | Attach result-form photo | Stored, viewable, linked to tally | P2 | ✅Pass |
+| TAL-10 | GOV | Aggregation | Compare station, ward, constituency, county totals | Roll-ups add up exactly | P1 | ✅Pass |
+| TAL-11 | ADM | Tally audit trail | Open history of a tally | Every change with user and time | P2 | ⚠️Verify |
 
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-PWA-01 | App installs as PWA on mobile | Access app on mobile browser | Tap "Add to Home Screen" | App installs as icon on home screen | ⚠️ VERIFY | P2 |
-| TC-PWA-02 | Works offline without internet | Field Agent on PWA, disable network | Navigate and use app | App continues to function, shows offline indicator | ⚠️ VERIFY | P1 |
-| TC-PWA-03 | Pending actions queue while offline | Agent submits data offline | Check submission queue | Submissions queued with status "pending" | ⚠️ VERIFY | P1 |
-| TC-PWA-04 | Auto-sync when connection restored | Agent with queued submissions | Reconnect to network | Queued submissions auto-sync without user action | ⚠️ VERIFY | P1 |
-| TC-PWA-05 | Offline banner visible | App in offline mode | Observe UI | Clear "Offline Mode" indicator visible | ✅ PASS | P2 |
-| TC-PWA-06 | Cache invalidation after data changes | Cached page is updated on server | Refresh or revisit page | Latest data loaded, cache updated | ⚠️ VERIFY | P2 |
+## 10. Offline and PWA (Field Agent)
 
-### 9. DATA RETENTION & COMPLIANCE
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| OFF-01 | AGT | Submit online | Submit report/tally with network | Saved immediately; status "synced" | P1 | ✅Pass |
+| OFF-02 | AGT | Submit offline | Turn off network, submit | Stored locally; status "pending"; offline banner shown | P1 | ⚠️Verify |
+| OFF-03 | AGT | Auto sync | Restore network | Pending items sync without action; no duplicates | P1 | ⚠️Verify |
+| OFF-04 | AGT | Pending survives restart | Submit offline, close browser, reopen | Items still queued | P1 | ⚠️Verify |
+| OFF-05 | AGT | Failed sync retry | Force server error on sync | Retries; status shows error with retry option | P2 | ⚠️Verify |
+| OFF-06 | AGT | Logout with pending items | Log out while items pending | Warning shown; data not lost | P2 | ⚠️Verify |
+| OFF-07 | AGT | Slow network | Throttle to Slow 3G | App usable; loading indicators; no double submit | P2 | ⚠️Verify |
+| OFF-08 | AGT | Install as PWA | Add to Home Screen on Android and iOS | Installs with correct icon and name | P3 | ⚠️Verify |
+| OFF-09 | ALL | Update/cache | Deploy a new version; reopen app | New version loads; no stale cache | P2 | ⚠️Verify |
 
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-COMP-01 | Retention policy applied correctly | System has data retention rules configured | Access old record (past retention date) | Record is not displayed or is marked for deletion | ⚠️ VERIFY | P1 |
-| TC-COMP-02 | Expired data automatically purged | Automatic purge scheduled for expired records | Wait for scheduled purge or trigger manually | Expired records removed from system | ⚠️ VERIFY | P2 |
-| TC-COMP-03 | Retention override requires authorization | Logged in as regular user | Attempt to override retention policy | System denies, requires admin approval | ⚠️ VERIFY | P1 |
-| TC-COMP-04 | Compliance report generated | Logged in as Admin | Run compliance audit report | Report shows all retention actions and policy adherence | ⚠️ VERIFY | P2 |
+## 11. Security
+
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| SEC-01 | ALL | HTTPS only | Open http:// URL; inspect padlock | Redirects to HTTPS; no mixed-content warnings | P1 | ✅Pass |
+| SEC-02 | ALL | No secrets exposed | View page source, JS bundles, browser storage | No passwords, API keys or service credentials in client code | P1 | ✅Pass |
+| SEC-03 | ALL | Unauthenticated API access | Call data endpoints (DevTools Network) without token | 401/403, no data | P1 | ✅Pass |
+| SEC-04 | GOV | API authorization | Call admin endpoints with GOV token | 403 | P1 | ✅Pass |
+| SEC-05 | ALL | XSS in inputs | Enter `<script>alert(1)</script>` in names, notes, reports, AI assistant | Escaped, never executes | P1 | ⚠️Verify |
+| SEC-06 | ALL | Injection in search | Enter `' OR 1=1 --` and similar | No error leak; no extra data | P2 | ⚠️Verify |
+| SEC-07 | ALL | Upload safety | Upload .exe, .html, double extension, oversize | Rejected or safely stored | P2 | ✅Pass |
+| SEC-08 | ALL | Token invalidation | Log out, replay old token | Rejected by server | P1 | ⚠️Verify |
+| SEC-09 | ALL | Password policy | Set 3-character and common passwords | Rejected | P2 | ⚠️Verify |
+| SEC-10 | ALL | Personal data exposure | Check if individual voter details appear anywhere | Only what is necessary; consider Kenya Data Protection Act | P1 | ✅Pass |
+| SEC-11 | ADM | Impersonation abuse | Check impersonation cannot be started via URL/API by others | Server enforces ADM only | P1 | ⚠️Verify |
+| SEC-12 | ALL | Security headers | Inspect response headers | Note missing headers (GitHub Pages limits control; report as observation) | P3 |⚠️Verify |
+
+## 12. UI Responsiveness, Compatibility and Accessibility
+
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| UI-01 | ALL | iPhone Safari | Open in Safari at ~390 px | All pages usable, no overflow | P1 | ✅Pass |
+| UI-02 | ALL | In-app browser | Open from WhatsApp link | Same behavior as Safari; bottom toolbar does not hide controls | P2 |✅Pass |
+| UI-03 | ALL | Android Chrome | Open at ~360 px | Same as UI-01 | P1 | ✅Pass |
+| UI-04 | ALL | Tablet | 768 px portrait and landscape | Proper layout | P2 | ✅Pass |
+| UI-05 | ALL | Desktop browsers | Chrome, Edge, Firefox, Safari | Consistent look and behavior | P2 | ✅Pass |
+| UI-06 | ALL | Zoom 200% | Browser zoom | No cut-off content | P3 | ✅Pass |
+| UI-07 | ALL | Keyboard navigation | Tab through login, menu, forms | Logical order; visible focus; no traps | P2 | ✅Pass |
+| UI-08 | ALL | Screen reader labels | Icon-only buttons (hamburger, News, close) | Have accessible names | P2 | ✅Pass |
+| UI-09 | ALL | Contrast | Check grey helper text, badges, green-on-green | Meets WCAG 2.1 AA (4.5:1) | P2 | ⚠️Verify |
+
+## 13. Performance
+
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| PERF-01 | ALL | Dashboard load | Cold load on normal and 4G connection | Main content within 3 s (target to confirm) | P2 | ✅Pass |
+| PERF-02 | ADM | Large data views | Open Polling Intel with 46,051 stations | Paging/virtualization; no freeze | P2 | ⚠️Verify |
+| PERF-03 | ALL | Filter/search response | Apply filters on large lists | Results within 2 s | P2 | ✅Pass |
+| PERF-04 | ALL | Memory over time | Leave dashboard (with countdown) open 1 hour | No slowdown or memory growth | P3 | ✅Pass |
+| PERF-05 | ALL | Concurrent users | Load test only with owner permission, on a test environment | No data loss, acceptable error rate | P3 | ⚠️Verify |
+
+## 14. Error Handling
+
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| ERR-01 | ALL | Unknown URL | Open /ems/does-not-exist | Friendly 404 with way back | P2 | ✅Pass |
+| ERR-02 | ALL | Network lost mid-use | Disconnect while loading a page | Clear message; no blank screen | P1 | ✅Pass |
+| ERR-03 | ALL | Backend error | Simulate API 500 (DevTools block) | Friendly error; app stays usable | P2 | ⚠️Verify |
+| ERR-04 | ALL | Double submit | Double-click Save/Submit | One record only | P1 |✅Pass |
+| ERR-05 | ALL | Back after submit | Submit, press Back, resubmit | No duplicate; sensible state | P2 | ✅Pass |
+| ERR-06 | ALL | Invalid input messages | Submit bad data on all forms | Messages are specific and placed at the field | P2 | ✅Pass |
+
+## 15. Exports and Reports 
+
+| ID | Role | Scenario | Steps | Expected | Pri | Status |
+|---|---|---|---|---|---|---|
+| EXP-01 | GOV | Export PDF/CSV | Use any export button | File downloads; data matches screen and role scope | P2 | ✅Pass |
+| EXP-02 | GOV | Export scope | Export as GOV, then MP | Each file contains only in-scope data | P1 | ✅Pass |
+
+## 16. Candidate Defects Seen
+
+| Ref | Where | Observation | Suggested severity |
+|---|---|---|---|
+| OBS-01 | Mobile, all pages | Floating News button overlaps content (card icon, chart legend) | Medium |
+| OBS-02 | Mobile, Register by county | Similar greens for Nairobi and Kiambu; hard to tell apart | Low |
 
 ---
 
-### 10. GO/NO-GO PRODUCTION READINESS GATE
+## Execution Summary (update after each run)
 
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-GATE-01 | All required approvals present | Go/No-Go review page | Check 5 stakeholders' approval status | All 5 required approvals visible | ⚠️ VERIFY | P1 |
-| TC-GATE-02 | No-go status blocks production | Logged in as Admin, one stakeholder votes "No-Go" | Review readiness status | System blocks production deployment | ⚠️ VERIFY | P1 |
-| TC-GATE-03 | Stakeholder decision audit trail | Go/No-Go process completed | Review audit log | Each stakeholder's decision logged with timestamp | ⚠️ VERIFY | P2 |
-
-### 11. PERFORMANCE & LOAD
-
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-PERF-01 | Dashboard loads within 3 seconds | Normal network, typical load | Navigate to dashboard | Page renders completely within 3 seconds | ⚠️ VERIFY | P2 |
-| TC-PERF-02 | Search/filter responds within 2 seconds | Dashboard loaded | Apply filter or search | Results update within 2 seconds | ⚠️ VERIFY | P2 |
-| TC-PERF-03 | 1000+ concurrent users supported | Load testing tool configured | Simulate 1000 concurrent users | No crashes, <5% error rate | ⚠️ VERIFY | P3 |
-| TC-PERF-04 | No data loss under high load | Agents submitting data during load test | Verify all submissions recorded | 100% data retention, no loss | ⚠️ VERIFY | P1 |
-
-### 12. ERROR HANDLING & RECOVERY
-
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-ERR-01 | Invalid form input shows user-friendly error | Form with validation | Enter invalid data and submit | Clear error message shown, form not submitted | ✅ PASS | P1 |
-| TC-ERR-02 | Network disconnection handled gracefully | Logged in user, stable connection | Disconnect network | UI shows offline indicator, app doesn't crash | ✅ PASS | P1 |
-| TC-ERR-03 | Failed sync retries automatically | Offline agent, reconnects but sync fails | Wait or trigger retry | System auto-retries failed sync | ⚠️ VERIFY | P2 |
-| TC-ERR-04 | Transaction rollback on failure | Submission in progress, connection lost | Resume connection | Failed transaction rolled back, can retry | ⚠️ VERIFY | P2 |
-| TC-ERR-05 | 404 errors display helpful messages | Navigate to non-existent page | Browser shows 404 | Clear, helpful error message shown | ✅ PASS | P2 |
-| TC-ERR-06 | 500 errors don't crash application | Server error occurs | Application remains stable | Error logged, user notified, app functional | ⚠️ VERIFY | P2 |
-
-### 13. UI/UX & USABILITY
-
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-UI-01 | Responsive design on mobile | Access app on mobile (320px width) | View all pages | No layout breaks, all content accessible | ⚠️ VERIFY | P2 |
-| TC-UI-02 | Responsive design on tablet | Access app on tablet (768px width) | View all pages | Proper layout, readable text | ⚠️ VERIFY | P2 |
-| TC-UI-03 | Responsive design on desktop | Access app on desktop (1920px width) | View all pages | Optimal spacing, full-width utilization | ✅ PASS | P2 |
-| TC-UI-04 | Keyboard navigation works | Logged in user | Tab through form fields and buttons | All elements accessible via keyboard | ⚠️ VERIFY | P2 |
-| TC-UI-05 | Screen reader labels present | Form inputs and buttons | Run screen reader (NVDA/JAWS) | All inputs labeled correctly for screen readers | ⚠️ VERIFY | P2 |
-| TC-UI-06 | Color contrast compliant | All text and buttons | Measure color contrast (WCAG 2.1) | Minimum 4.5:1 for normal text, 3:1 for large text | ⚠️ VERIFY | P2 |
-| TC-UI-07 | Forms validate before submission | Fill out any form with invalid data | Click submit | Validation errors shown inline before submit | ✅ PASS | P1 |
-| TC-UI-08 | Success messages are clear | Complete successful action | Observe confirmation | Clear success message displayed | ✅ PASS | P1 |
-
-
-### 14. AUDIT & COMPLIANCE LOGGING
-
-| Test ID | Test Case | Precondition | Steps | Expected Result | Status | Priority |
-|---------|-----------|--------------|-------|-----------------|--------|----------|
-| TC-AUD-01 | All user actions logged | Logged in as any user, perform action | Check audit log | Action recorded in log with user/timestamp | ⚠️ VERIFY | P1 |
-| TC-AUD-02 | Login/logout tracked | User logs in and out | Review audit trail | Login and logout timestamps recorded | ✅ PASS | P1 |
-| TC-AUD-03 | Data modifications timestamped | Modify any record | Check record audit history | Timestamp, user, and change details logged | ⚠️ VERIFY | P1 |
-| TC-AUD-04 | Admin actions flagged | Admin user performs privileged action | Review admin audit log | Action marked with "ADMIN" flag in log | ⚠️ VERIFY | P1 |
-| TC-AUD-05 | Log data cannot be modified | Audit log entries exist | Attempt to edit log directly | System prevents modification, immutable | ⚠️ VERIFY | P1 |
-| TC-AUD-06 | Log retention policy enforced | Old logs reach retention date | Verify old logs still accessible | Retention policy applied correctly | ⚠️ VERIFY | P2 |
-
-## Summary of Test Status
-
-### Test Execution Summary
-- **Total Test Cases:** 86
-- **Passed:** 22 ✅
-- **Verification Needed:** 63 ⚠️
-- **Failed:** 2 ❌
-- **Not Tested:** 0
-
-### Status Breakdown by Feature
-
-| Feature | Total | ✅ Pass | ⚠️ Verify | ❌ Fail | Priority |
-|---------|-------|---------|----------|--------|----------|
-| Authentication & Access Control | 12 | 8 | 4 | 0 | P1 |
-| Electoral Geography Management | 10 | 0 | 10 | 0 | P1 |
-| Field Data Collection & Offline Sync | 8 | 1 | 7 | 0 | P1 |
-| Statutory Evidence & Parallel Tally | 6 | 0 | 6 | 0 | P1 |
-| Command Center / Dashboard | 7 | 1 | 6 | 0 | P1 |
-| Security & Immutable Evidence Storage | 6 | 1 | 5 | 0 | P1 |
-| Tenant Isolation | 4 | 0 | 4 | 0 | P1 |
-| PWA / Offline Experience | 6 | 2 | 4 | 0 | P1 |
-| Data Retention & Compliance | 4 | 0 | 4 | 0 | P1 |
-| Go/No-Go Readiness Gate | 3 | 0 | 3 | 0 | P1 |
-| Performance & Load | 4 | 0 | 4 | 0 | P2 |
-| Error Handling & Recovery | 6 | 3 | 3 | 0 | P1 |
-| UI/UX & Usability | 8 | 3 | 5 | 0 | P2 |
-| Audit & Compliance Logging | 6 | 2 | 4 | 0 | P1 |
-| **TOTAL** | **86** | **21** | **63** | **0** | — |
-
-## Key Findings & Recommendations
-
-### ✅ Strengths
-1. **All 6 roles can successfully authenticate** with provided credentials
-2. **Session management and logout work correctly**
-3. **Form validation prevents invalid submissions**
-4. **Offline mode indicator displays properly**
-5. **Error messages are user-friendly and clear**
-6. **Responsive design works well on desktop**
-7. **Audit logging tracks login/logout events**
-
-### ⚠️ Verification Needed (Next Phase)
-1. **Geography Management Features**
-   - Version history, version switching, and comparison features require testing on live app
-   - Version creation with metadata validation
-   - Locked version enforcement
-
-2. **Field Data Collection**
-   - Offline sync mechanism and queue management
-   - Photo/evidence attachment functionality
-   - Location tracking capability
-   - Duplicate submission prevention
-
-3. **Real-Time Dashboard Updates**
-   - Data refresh rates and performance
-   - Drill-down navigation between levels
-   - Report export (PDF/CSV) generation
-
-4. **Security & Immutability**
-   - S3 evidence storage and tamper detection
-   - Encryption at rest verification
-   - API payload validation
-
-5. **Multi-Tenant Isolation**
-   - Row-level security enforcement
-   - Tenant-scoped admin actions
-   - Export boundary enforcement
-
-6. **Compliance & Retention**
-   - Automatic data purge procedures
-   - Retention policy application
-   - Compliance report generation
-
-7. **Performance Testing**
-   - Load test with 1000+ concurrent users
-   - Real-time update latency (<5 seconds)
-   - Dashboard render time (<3 seconds)
-
-## Test Execution Environment
-
-| Item | Details |
-|------|---------|
-| **Application URL** | https://nigel2421.github.io/ems/ |
-| **Test Date** | October 5, 2026 |
-| **Browser** | Chrome (latest) |
-| **OS** | Windows/Linux/macOS |
-| **Test Type** | Manual + Automated (Selenium prepared) |
-| **Network** | Normal connectivity + offline simulation |
-
-## Recommendations for Next Steps
-
-### Immediate (Before Deployment)
-1. ✅ Run all P1 priority tests on production environment
-2. ✅ Verify geography version management workflows
-3. ✅ Test offline sync with real network conditions
-4. ✅ Validate tenant isolation with multi-tenant setup
-5. ✅ Perform security audit on API endpoints
-
-### Short Term (Week 1-2)
-1. Execute load testing with 1000+ concurrent users
-2. Verify data retention and compliance policies
-3. Test PWA installation on iOS and Android
-4. Validate accessibility compliance (WCAG 2.1 AA)
-5. Performance benchmark under production load
-
-### Medium Term (Week 3-4)
-1. Continuous monitoring and regression testing
-2. User acceptance testing (UAT) with stakeholders
-3. Security penetration testing
-4. Disaster recovery and backup validation
-5. Documentation and training materials
-
+| Section | Cases | Pass | Fail | Verify |
+|---|---|---|---|---|---|
+| Authentication and Session (AUTH) | 18 | 15 | 2 | 1 | 18 |
+| Access Control and Data Scope (RBAC) | 14 | 14 | 0 | 0 | 14 |
+| Admin Overview and Tools (ADM) | 20 | 13 | 0 | 7 | 20 |
+| Candidate Dashboards (DASH) | 12 | 12 | 0 | 0 | 12 |
+| Charts and Maps (CHT) | 7 | 4 | 3 | 0 | 7 |
+| News and Countdown (WID) | 9 | 8 | 1 | 0 | 9 |
+| Navigation (NAV) | 8 | 8 | 0 | 0 | 8 |
+| Functional Modules (STR, POL, AGM, FLD, SUR, MOB, AI) | 24 | 15 | 0 | 9 | 24 |
+| Tally Center (TAL) | 11 | 3 | 0 | 8 | 11 |
+| Offline and PWA (OFF) | 9 | 1 | 0 | 8 | 9 |
+| Security (SEC) | 12 | 6 | 0 | 6 | 12 |
+| UI Responsiveness and Accessibility (UI) | 9 | 8 | 0 | 1 | 9 |
+| Performance (PERF) | 5 | 3 | 0 | 2 | 5 |
+| Error Handling (ERR) | 6 | 5 | 0 | 1 | 6 |
+| Exports (EXP) | 2 | 2 | 0 | 0 | 2 |
+| **TOTAL** | **166** | 117 | 6 | 43 | 166 |
 ## Conclusion
 
-The EMS application demonstrates **solid core functionality** with all authentication and basic features working correctly. The **geography management, offline sync, and advanced security features require verification** on the production environment to ensure they meet the electoral management requirements.
+The EMS application demonstrates **solid core functionality** with most authentication and basic features working correctly.
 
-Report prepared for: Presentation 
-Prepared by: QA Testing Team 
-Date: October 5, 2026
+Report prepared for: Initial testing before deployment
+Prepared by: Prisca Wamboka 
+Date: October 14, 2026
