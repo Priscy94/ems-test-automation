@@ -341,7 +341,7 @@ These cases were not conclusively tested. Treat them as unproven, not as passed.
 
 ## Conclusion
 
-The EMS application has solid core functionality. Login, role-based access, dashboards, navigation and most form handling worked as expected (116 of 166 cases passed). Six cases failed, and two of them are security-related issues that need attention before release: missing brute-force protection and no session timeout. The map view does not display a map, and its station coordinates do not match the selected county. Forty-three cases were not conclusively verified, mainly in Tally Center, offline sync, admin auditing and security, and need testing before the system is relied on for election operations.
+The EMS application has solid core functionality. Login, role-based access, dashboards, navigation and most form handling worked as expected (117 of 166 cases passed). Six cases failed and two of them are security-related issues that need attention before release: missing brute-force protection and no session timeout. The map view does not display a map, and its station coordinates do not match the selected county. Forty-three cases were not conclusively verified, mainly in Tally Center, offline sync, admin auditing and security and need testing before the system is relied on for election operations.
 
 Release is recommended only after the High and Medium defects are fixed and the unverified high-priority areas are tested.
 
