@@ -53,7 +53,7 @@ National registered voters 22,349,912 | Polling stations 46,051 | Active account
 | RBAC-03 | Non-ADM | Admin buttons hidden | Look for Add candidate and Import stations | Not visible; direct action blocked | P1 | ✅Pass |
 | RBAC-04 | GOV | Governor scope | Open dashboard, Polling Intel | Only Nairobi County data (17 constituencies) | P1 | ✅Pass |
 | RBAC-05 | SEN | Senator scope | Open dashboard, Polling Intel | Nairobi County data; labels say Senator, not Governor | P1 | ✅Pass |
-| RBAC-06 | MP | MP scope | Open dashboard, Polling Intel | Westlands constituency and its wards only/Specific to a constituency | P1 | Not Run |
+| RBAC-06 | MP | MP scope | Open dashboard, Polling Intel | Westlands constituency and its wards only/Specific to a constituency | P1 | ✅Pass |
 | RBAC-07 | MCA | MCA scope | Open dashboard, Polling Intel | Parklands ward and its stations only/Specific to a ward | P1 | ✅Pass |
 | RBAC-08 | AGT | Agent scope | Log in, browse all menus | Only assigned station(s); no strategy or other campaign data | P1 | ✅Pass |
 | RBAC-09 | GOV vs SEN | Campaign data privacy | GOV creates a campaign plan; log in as SEN | SEN cannot see GOV plan, team or reports (if privacy is intended) | P1 | ✅Pass |
@@ -291,10 +291,59 @@ National registered voters 22,349,912 | Polling stations 46,051 | Active account
 | Error Handling (ERR) | 6 | 5 | 0 | 1 | 6 |
 | Exports (EXP) | 2 | 2 | 0 | 0 | 2 |
 | **TOTAL** | **166** | 117 | 6 | 43 | 166 |
+`Verify` means the case was attempted or reviewed but not conclusively confirmed.
+## 16. Defects and Observations
+
+### Defects found
+
+| ID | Case | Finding | Severity |
+|---|---|---|---|
+| DEF-01 | AUTH-09 | No lockout, delay or captcha after repeated failed logins | High |
+| DEF-02 | AUTH-12 | No automatic logout after a period of inactivity | Medium |
+| DEF-03 | CHT-05 | The "Map" view shows a list of "Spatial sample" cards instead of an interactive map (no tiles, markers or county shading) | Medium |
+| DEF-04 | CHT-02, WID-03 | On mobile and desktop, the floating News button covers content (for example part of the chart legend and the fifth station card in Polling Intel > Map) | Medium |
+| DEF-05 | CHT-06 | County colours (for example Nairobi and Kiambu greens) are hard to tell apart and the Polling Intel legend uses near-identical greens for "Stronghold / lean" and "Swing ward" | Low |
+| DEF-06 | CHT-05 | Coordinates show floating-point artefacts (for example 36.823100000000004) and overflow the card | Low |
+
+### Other observations
+
+| Ref | Where | Observation |
+|---|---|---|
+| OBS-01 | Polling Intel > Map | "Low" risk tags are pale green on pale green; contrast not measured |
+
+---
+
+## 17. Recommendations
+
+### Fix before release (High and Medium)
+
+1. **Limit login attempts (DEF-01).** Lock the account or add an increasing delay after 5 to 10 failed attempts and add a captcha or alert for repeated failures. The system holds election data and admin accounts can impersonate other users.
+2. **Add an inactivity timeout (DEF-02).** Log users out after a set time (for example 15 to 30 minutes), warn them before it happens and clear session data. Field agents on shared or borrowed phones are especially exposed.
+3. **Fix the map view (DEF-03, DEF-06).** Show a real map with markers or county shading, as the tab name promises, or rename the tab to "Station list".Round coordinates to 4 to 6 decimals before displaying them.
+4. **Stop the News widget covering content (DEF-04).** Let users minimise or move the widget, add bottom padding on mobile and check every page at 360 to 390 px and at desktop widths.
+
+### Improve (Low)
+
+5. **Make colours distinguishable (DEF-05).** Use a colour-blind-safe palette, give each risk category in the legend its own colour and add labels or patterns so meaning is not carried by colour alone.
+
+### Complete the unverified areas (43 cases marked Verify)
+
+These cases were not conclusively tested. Treat them as unproven, not as passed. Suggested priority:
+
+6. **Tally Center and parallel tally (8 cases):** validation, mismatch detection, verification, locked records and the audit trail. These protect result integrity.
+7. **Offline and PWA (8 cases):** offline submission, automatic sync, retry on failure and data surviving a restart. Field agents depend on these.
+8. **Admin and audit (7 cases):** audit-log immutability, impersonation logging, exit and limits, and account management.
+9. **Security (6 cases):** XSS, injection, token invalidation after logout, password policy, and impersonation being limited to admins.
+10. **AI Assistant (4 cases):** answers matching the dashboard, respecting the user's scope and resisting prompt injection.
+11. **Remaining cases:** agent assignment rules, field report scope and attachments, performance with 46,051 stations, backend error handling and colour contrast.
+
+---
+
 ## Conclusion
 
-The EMS application demonstrates **solid core functionality** with most authentication and basic features working correctly.
+The EMS application has solid core functionality. Login, role-based access, dashboards, navigation and most form handling worked as expected (116 of 166 cases passed). Six cases failed, and two of them are security-related issues that need attention before release: missing brute-force protection and no session timeout. The map view does not display a map, and its station coordinates do not match the selected county. Forty-three cases were not conclusively verified, mainly in Tally Center, offline sync, admin auditing and security, and need testing before the system is relied on for election operations.
 
-Report prepared for: Initial testing before deployment
-Prepared by: Prisca Wamboka 
+Release is recommended only after the High and Medium defects are fixed and the unverified high-priority areas are tested.
+
+Prepared by: Prisca Wamboka
 Date: October 14, 2026
